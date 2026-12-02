@@ -2,5 +2,5 @@
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:sessionService="me.rerere.rikkahub.service.RikkaVoiceInteractionSessionService"
   android:supportsAssist="true"
-  android:supportsLaunchFromKeyguard="true"
+  android:supportsLaunchVoiceAssistFromKeyguard="true"
   android:supportsLocalInteraction="true" />

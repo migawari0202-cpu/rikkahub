@@ -40,6 +40,7 @@ import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
 import me.rerere.rikkahub.di.repositoryModule
 import me.rerere.rikkahub.di.viewModelModule
+import me.rerere.rikkahub.service.AssistantModeForegroundService
 import me.rerere.rikkahub.service.MediaCreationService
 import me.rerere.rikkahub.service.WebServerService
 import me.rerere.rikkahub.utils.CrashHandler
@@ -60,6 +61,7 @@ const val CHAT_LIVE_UPDATE_NOTIFICATION_CHANNEL_ID = "chat_live_update"
 const val WEB_SERVER_NOTIFICATION_CHANNEL_ID = "web_server"
 const val MEDIA_CREATION_NOTIFICATION_CHANNEL_ID = "media_creation"
 const val MEMORY_DREAM_NOTIFICATION_CHANNEL_ID = "memory_dream"
+const val ASSISTANT_MODE_NOTIFICATION_CHANNEL_ID = "assistant_mode"
 
 class RikkaHubApp : Application() {
     override fun onCreate() {
@@ -116,6 +118,9 @@ class RikkaHubApp : Application() {
 
         // Start WebServer if enabled in settings
         startWebServerIfEnabled()
+
+        // アシスタントモードの常駐を前回の設定どおりに戻す
+        startAssistantModeIfEnabled()
 
         // Resume media generations interrupted by the last process death
         resumeMediaCreations()
@@ -237,6 +242,28 @@ class RikkaHubApp : Application() {
         }
     }
 
+    /** アシスタントモードの常駐を、保存済みの設定に戻す（設定が正しいかどうかも sync 側で見る） */
+    private fun startAssistantModeIfEnabled() {
+        get<AppScope>().launch {
+            runCatching {
+                delay(500)
+                val settings = get<SettingsStore>().awaitLoaded()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        this@RikkaHubApp,
+                        android.Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    Log.w(TAG, "startAssistantModeIfEnabled: notification permission not granted, skipping")
+                    return@launch
+                }
+                AssistantModeForegroundService.sync(this@RikkaHubApp, settings)
+            }.onFailure {
+                Log.e(TAG, "startAssistantModeIfEnabled failed", it)
+            }
+        }
+    }
+
     private fun startWebServerIfEnabled() {
         get<AppScope>().launch {
             runCatching {
@@ -318,6 +345,15 @@ class RikkaHubApp : Application() {
             .setShowBadge(false)
             .build()
         notificationManager.createNotificationChannel(memoryDreamChannel)
+
+        val assistantModeChannel = NotificationChannelCompat
+            .Builder(ASSISTANT_MODE_NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+            .setName(getString(R.string.assistant_mode_title))
+            .setDescription(getString(R.string.assistant_mode_notification_desc))
+            .setVibrationEnabled(false)
+            .setShowBadge(false)
+            .build()
+        notificationManager.createNotificationChannel(assistantModeChannel)
     }
 
     override fun onTerminate() {

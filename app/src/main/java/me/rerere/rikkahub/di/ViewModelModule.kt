@@ -33,6 +33,9 @@ val viewModelModule = module {
     viewModel<ChatVM> { params ->
         ChatVM(
             id = params.get(),
+            assistantMode = params.getOrNull() ?: false,
+            autoSpeak = params.getOrNull() ?: false,
+            voicePrompt = params.getOrNull(),
             context = get(),
             settingsStore = get(),
             chatService = get(),

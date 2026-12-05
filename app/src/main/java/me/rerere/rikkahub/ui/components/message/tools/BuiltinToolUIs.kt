@@ -57,6 +57,7 @@ import me.rerere.hugeicons.stroke.ChartScatter
 import me.rerere.hugeicons.stroke.Clipboard
 import me.rerere.hugeicons.stroke.Eraser
 import me.rerere.hugeicons.stroke.GlobalSearch
+import me.rerere.hugeicons.stroke.Location01
 import me.rerere.hugeicons.stroke.MagicWand01
 import me.rerere.hugeicons.stroke.Message02
 import me.rerere.hugeicons.stroke.QuillWrite01
@@ -301,6 +302,19 @@ object GetTimeInfoToolUI : ToolUIRenderer {
     @Composable
     override fun title(context: ToolUIContext): String =
         stringResource(R.string.chat_message_tool_get_time)
+}
+
+/**
+ * 获取当前位置
+ */
+object GetLocationToolUI : ToolUIRenderer {
+    override val toolName: String = "get_current_location"
+
+    override fun icon(context: ToolUIContext): ImageVector = HugeIcons.Location01
+
+    @Composable
+    override fun title(context: ToolUIContext): String =
+        stringResource(R.string.chat_message_tool_get_location)
 }
 
 /**

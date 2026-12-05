@@ -10,6 +10,7 @@ import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.AssistantConversationMode
 import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
@@ -149,6 +150,11 @@ private val SAMPLE = Settings(
     searchCommonOptions = SearchCommonOptions(resultSize = 3),
     searchServiceSelected = 1,
     mcpServers = listOf(McpServerConfig.SseTransportServer(id = id(8), url = "https://example.com/sse")),
+    assistantSetting = AssistantSetting(
+        conversationMode = AssistantConversationMode.CONTINUE_LAST,
+        chatModelId = id(15),
+        openAppWhenLaunched = true,
+    ),
     webDavConfig = WebDavConfig(url = "https://dav.example.com"),
     s3Config = S3Config(bucket = "backup"),
     uploadS3Config = S3Config(bucket = "upload"),
@@ -204,6 +210,7 @@ private val STORED_KEYS = setOf(
     "search_common",
     "search_selected",
     "mcp_servers",
+    "assistant_setting",
     "webdav_config",
     "s3_config",
     "upload_s3_config",

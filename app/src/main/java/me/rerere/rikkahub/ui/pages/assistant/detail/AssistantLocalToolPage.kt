@@ -35,6 +35,7 @@ import me.rerere.hugeicons.stroke.ChartLineData01
 import me.rerere.hugeicons.stroke.ClipboardPaste
 import me.rerere.hugeicons.stroke.Clock01
 import me.rerere.hugeicons.stroke.JavaScript
+import me.rerere.hugeicons.stroke.Location01
 import me.rerere.hugeicons.stroke.MessageQuestion
 import me.rerere.hugeicons.stroke.SmartPhone01
 import me.rerere.hugeicons.stroke.Tap01
@@ -143,6 +144,25 @@ private fun AssistantLocalToolContent(
     )
     PermissionManager(permissionState = calendarPermissionState)
 
+    // 位置情報ツール用の権限。取得自体はモデルが自由に行える（この画面でだけ権限を求める）
+    val locationPermissionState = rememberPermissionState(
+        permissions = setOf(
+            PermissionInfo(
+                permission = Manifest.permission.ACCESS_FINE_LOCATION,
+                displayName = { Text(stringResource(R.string.permission_location)) },
+                usage = { Text(stringResource(R.string.permission_location_desc)) },
+                required = true
+            ),
+            PermissionInfo(
+                permission = Manifest.permission.ACCESS_COARSE_LOCATION,
+                displayName = { Text(stringResource(R.string.permission_location)) },
+                usage = { Text(stringResource(R.string.permission_location_desc)) },
+                required = true
+            ),
+        )
+    )
+    PermissionManager(permissionState = locationPermissionState)
+
     fun toggleLocalTool(option: LocalToolOption, enabled: Boolean) {
         // 没有悬浮窗就看不到 AI 在做什么、也不方便随时停下，先去把它打开，这次不开启工具
         if (enabled && option == LocalToolOption.PhoneUse &&
@@ -166,6 +186,10 @@ private fun AssistantLocalToolContent(
         }
         if (enabled && option == LocalToolOption.Calendar && !calendarPermissionState.allPermissionsGranted) {
             calendarPermissionState.requestPermissions()
+            return
+        }
+        if (enabled && option == LocalToolOption.Location && !locationPermissionState.allPermissionsGranted) {
+            locationPermissionState.requestPermissions()
             return
         }
         val newLocalTools = if (enabled) {
@@ -271,6 +295,12 @@ private fun AssistantLocalToolContent(
                 icon = HugeIcons.Calendar03,
                 title = R.string.assistant_page_local_tools_calendar_title,
                 description = R.string.assistant_page_local_tools_calendar_desc,
+            )
+            toolItem(
+                option = LocalToolOption.Location,
+                icon = HugeIcons.Location01,
+                title = R.string.assistant_page_local_tools_location_title,
+                description = R.string.assistant_page_local_tools_location_desc,
             )
             toolItem(
                 option = LocalToolOption.ChartDisplay,

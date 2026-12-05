@@ -31,18 +31,26 @@ private const val TAG = "TTS"
 /**
  * Composable function to remember and manage custom TTS state.
  * Uses user-configured TTS providers instead of system TTS.
+ *
+ * アシスタントモードのように「この画面では別のエンジン／別の速度で聞きたい」とき用に、
+ * プロバイダと再生速度を通常の設定より優先して上書きできる。
  */
 @Composable
-fun rememberCustomTtsState(): CustomTtsState {
+fun rememberCustomTtsState(
+    providerOverride: TTSProviderSetting? = null,
+    speedOverride: Float? = null,
+    fallbackProvider: TTSProviderSetting? = null,
+): CustomTtsState {
     val context = LocalContext.current
     val settingsStore = koinInject<SettingsStore>()
     val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
 
     // Remember the CustomTtsState instance across recompositions
-    val ttsState = remember {
+    val ttsState = remember(fallbackProvider) {
         CustomTtsStateImpl(
             context = context.applicationContext,
-            settingsStore = settingsStore
+            settingsStore = settingsStore,
+            fallbackProvider = fallbackProvider,
         )
     }
 
@@ -51,9 +59,11 @@ fun rememberCustomTtsState(): CustomTtsState {
         settings.selectedTTSProviderId,
         settings.ttsProviders,
         settings.defaultTTSPlaybackSpeed,
+        providerOverride,
+        speedOverride,
     ) {
-        ttsState.updateProvider(settings.getSelectedTTSProvider())
-        ttsState.setSpeed(settings.defaultTTSPlaybackSpeed)
+        ttsState.updateProvider(providerOverride ?: settings.getSelectedTTSProvider())
+        ttsState.setSpeed(speedOverride ?: settings.defaultTTSPlaybackSpeed)
         onDispose { }
     }
 
@@ -122,11 +132,14 @@ interface CustomTtsState {
  */
 private class CustomTtsStateImpl(
     private val context: Context,
-    private val settingsStore: SettingsStore
+    private val settingsStore: SettingsStore,
+    private val fallbackProvider: TTSProviderSetting? = null,
 ) : CustomTtsState, KoinComponent {
 
     private val ttsManager by inject<TTSManager>()
-    private val controller by lazy { me.rerere.tts.controller.TtsController(context, ttsManager) }
+    private val controller by lazy {
+        me.rerere.tts.controller.TtsController(context, ttsManager, fallbackProvider)
+    }
 
     private val scope = CoroutineScope(Dispatchers.Main)
     private var currentJob: Job? = null

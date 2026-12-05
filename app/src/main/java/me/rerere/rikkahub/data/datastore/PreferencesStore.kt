@@ -166,6 +166,9 @@ class SettingsStore internal constructor(
         val ASR_PROVIDERS = stringPreferencesKey("asr_providers")
         val SELECTED_ASR_PROVIDER = stringPreferencesKey("selected_asr_provider")
 
+        // アシスタントモード
+        val ASSISTANT_SETTING = stringPreferencesKey("assistant_setting")
+
         // Web Server
         val WEB_SERVER_ENABLED = booleanPreferencesKey("web_server_enabled")
         val WEB_SERVER_PORT = intPreferencesKey("web_server_port")

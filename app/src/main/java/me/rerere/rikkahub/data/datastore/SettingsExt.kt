@@ -45,10 +45,14 @@ fun Settings.getCurrentChatModel(): Model? {
 /**
  * 当前选中的助手，选中的 ID 已不存在时回退到第一个助手。
  *
+ * デジタルアシスタントは通常チャットでは選べないので候補から外す。
  * 已持久化的会话应改用 [me.rerere.rikkahub.data.model.getAssistantOf]。
  */
 fun Settings.getCurrentAssistant(): Assistant {
-    return this.assistants.find { it.id == assistantId } ?: this.assistants.first()
+    val normalAssistants = this.assistants.filter { !it.isDigitalAssistant }
+    return normalAssistants.find { it.id == assistantId }
+        ?: normalAssistants.firstOrNull()
+        ?: this.assistants.first()
 }
 
 /** 按 ID 查找助手，不存在时返回 null，不做回退。 */
@@ -72,6 +76,49 @@ fun Settings.getSelectedASRProvider(): ASRProviderSetting? {
     return selectedASRProviderId?.let { id ->
         asrProviders.find { it.id == id }
     } ?: asrProviders.firstOrNull()
+}
+
+/**
+ * アシスタントモードで使うデジタルアシスタント。
+ *
+ * 通常チャットのアシスタントとは完全に分離した専用の本体（isDigitalAssistant = true）。
+ * 正規化で必ず 1 つ存在するが、未ロードなどで見つからないときは既定のものをそのまま返す。
+ */
+fun Settings.getAssistantModeAssistant(): Assistant {
+    return this.assistants.find { it.isDigitalAssistant } ?: DEFAULT_DIGITAL_ASSISTANT
+}
+
+/** アシスタントモードで使うチャットモデル（アシスタントモード→デジタルアシスタント→全体の既定の順にフォールバック）。 */
+fun Settings.getAssistantModeChatModel(): Model? {
+    val digital = getAssistantModeAssistant()
+    return findModelById(
+        assistantSetting.chatModelId ?: digital.chatModelId ?: chatModelId,
+        fallback = chatModelId,
+    )
+}
+
+/** 端末標準の読み上げ（SystemTTS）。リストに設定が無ければ既定 ID で作る。 */
+fun Settings.getSystemTTSProvider(): TTSProviderSetting {
+    return ttsProviders.filterIsInstance<TTSProviderSetting.SystemTTS>().firstOrNull()
+        ?: TTSProviderSetting.SystemTTS(id = DEFAULT_SYSTEM_TTS_ID)
+}
+
+/**
+ * アシスタントモードで使う TTS プロバイダ。
+ *
+ * 未指定のときは音声設定の選択にフォールバックせず、OS 標準の読み上げを使う。
+ */
+fun Settings.getAssistantModeTTSProvider(): TTSProviderSetting {
+    return assistantSetting.ttsProviderId?.let { id ->
+        ttsProviders.find { it.id == id }
+    } ?: getSystemTTSProvider()
+}
+
+/** アシスタントモードで使う ASR プロバイダ（未指定なら「音声設定」の選択に従う）。 */
+fun Settings.getAssistantModeASRProvider(): ASRProviderSetting? {
+    return assistantSetting.asrProviderId?.let { id ->
+        asrProviders.find { it.id == id }
+    } ?: getSelectedASRProvider()
 }
 
 /**

@@ -43,8 +43,9 @@ private const val MAX_WEBSOCKET_QUEUE_BYTES = 100_000L
 class OpenAIRealtimeASRController(
     private val context: Context,
     private val httpClient: OkHttpClient,
-    private val provider: ASRProviderSetting.OpenAIRealtime
+    private val provider: ASRProviderSetting,
 ) : ASRController {
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _state = MutableStateFlow(ASRState(isAvailable = true))
@@ -80,7 +81,22 @@ class OpenAIRealtimeASRController(
 
         val request = Request.Builder()
             .url(provider.websocketEndpoint())
-            .addHeader("Authorization", "Bearer ${provider.apiKey}")
+            .apply {
+                val apiKey = when (provider) {
+                    is ASRProviderSetting.OpenAIRealtime -> provider.apiKey
+                    else -> throw IllegalArgumentException("Unsupported provider type")
+                }
+                // Use Bearer auth for standard OpenAI, allow custom auth via apiKey format
+                if (apiKey.startsWith("sk-") || apiKey.startsWith("Bearer ")) {
+                    addHeader("Authorization", "Bearer ${apiKey.removePrefix("Bearer ")}")
+                } else if (apiKey.contains("://")) {
+                    // API key in URL format: wss://host/path?api_key=xxx
+                    // URL already contains credentials, don't add Authorization header
+                } else {
+                    // Custom auth: try as API key header
+                    addHeader("Authorization", "Bearer $apiKey")
+                }
+            }
             .build()
 
         webSocket = httpClient.newWebSocket(request, object : WebSocketListener() {
@@ -153,25 +169,29 @@ class OpenAIRealtimeASRController(
         scope.cancel()
     }
 
-    @SuppressLint("MissingPermission")
     private fun startRecorder(
-        provider: ASRProviderSetting.OpenAIRealtime,
+        provider: ASRProviderSetting,
         socket: WebSocket
     ) {
+        val sampleRate: Int = when (provider) {
+            is ASRProviderSetting.OpenAIRealtime -> provider.sampleRate
+            else -> 24000
+        }
+
         recorderJob?.cancel()
         recorderJob = scope.launch(Dispatchers.IO) {
             val minBufferSize = AudioRecord.getMinBufferSize(
-                provider.sampleRate,
+                sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
             )
             val bufferSize = minBufferSize
-                .coerceAtLeast(provider.sampleRate / 10 * 2)
+                .coerceAtLeast(sampleRate / 10 * 2)
                 .coerceAtLeast(4096)
 
             val recorder = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                provider.sampleRate,
+                sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufferSize * 2
@@ -289,12 +309,28 @@ class OpenAIRealtimeASRController(
     }
 }
 
+// Extension functions
+private fun ASRProviderSetting.websocketEndpoint(): String {
+    return when (this) {
+        is ASRProviderSetting.OpenAIRealtime -> this.websocketEndpoint()
+        else -> throw IllegalArgumentException("Unsupported provider type for websocketEndpoint")
+    }
+}
+
 private fun ASRProviderSetting.OpenAIRealtime.websocketEndpoint(): String {
     val endpoint = websocketUrl.trim()
-    if (endpoint.contains("intent=transcription")) return endpoint
-    if (endpoint.contains("model=")) return endpoint
-    val separator = if (endpoint.contains("?")) "&" else "?"
-    return "${endpoint.trimEnd('/')}${separator}intent=transcription"
+    if (endpoint.isEmpty()) {
+        return "wss://api.openai.com/v1/realtime?intent=transcription"
+    }
+    if (endpoint.contains("?")) return endpoint
+    return "${endpoint.trimEnd('/')}?intent=transcription"
+}
+
+private fun ASRProviderSetting.sessionUpdateEvent(): JSONObject {
+    return when (this) {
+        is ASRProviderSetting.OpenAIRealtime -> this.sessionUpdateEvent()
+        else -> throw IllegalArgumentException("Unsupported provider type for sessionUpdateEvent")
+    }
 }
 
 private fun ASRProviderSetting.OpenAIRealtime.sessionUpdateEvent(): JSONObject {
@@ -339,3 +375,8 @@ private fun ASRProviderSetting.OpenAIRealtime.sessionUpdateEvent(): JSONObject {
                 )
         )
 }
+
+
+
+
+

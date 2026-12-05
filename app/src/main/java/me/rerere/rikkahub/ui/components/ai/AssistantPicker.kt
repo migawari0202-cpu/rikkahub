@@ -122,12 +122,13 @@ private fun AssistantPickerSheet(
     // 标签过滤状态
     var selectedTagIds by remember { mutableStateOf(emptySet<Uuid>()) }
 
-    // 根据选中的标签过滤助手
+    // 根据选中的标签过滤助手（デジタルアシスタントは通常チャット用の選択肢に出さない）
     val filteredAssistants = remember(settings.assistants, selectedTagIds) {
+        val normalAssistants = settings.assistants.filter { !it.isDigitalAssistant }
         if (selectedTagIds.isEmpty()) {
-            settings.assistants
+            normalAssistants
         } else {
-            settings.assistants.filter { assistant ->
+            normalAssistants.filter { assistant ->
                 assistant.tags.any { tagId -> tagId in selectedTagIds }
             }
         }

@@ -13,6 +13,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import me.rerere.ai.ui.UIMessagePart
@@ -20,6 +23,7 @@ import me.rerere.asr.ASRController
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.asr.providers.DashScopeASRController
 import me.rerere.asr.providers.OpenAIRealtimeASRController
+import me.rerere.asr.providers.OpenRouterHttpASRController
 import me.rerere.asr.providers.VolcengineASRController
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
@@ -80,7 +84,7 @@ fun rememberVoiceModeStarter(vm: ChatVM, settings: Settings): () -> Unit {
             blocked != null -> toaster.show(message = blocked)
             !permission.allRequiredPermissionsGranted -> permission.requestPermissions()
             else -> voice.start(
-                createAsr = { createVoiceAsr(context, client, checkNotNull(provider)) },
+                createAsr = { createVoiceAsr(context, client, checkNotNull(provider), CoroutineScope(SupervisorJob() + Dispatchers.IO)) },
                 speak = if (tts.isAvailable.value) {
                     { reply ->
                         var text = reply
@@ -122,11 +126,16 @@ fun rememberVoiceModeStarter(vm: ChatVM, settings: Settings): () -> Unit {
     return start
 }
 
-private fun createVoiceAsr(context: Context, client: OkHttpClient, provider: ASRProviderSetting): ASRController {
+private fun createVoiceAsr(context: Context, client: OkHttpClient, provider: ASRProviderSetting, scope: CoroutineScope): ASRController {
     val delegate = when (provider) {
         is ASRProviderSetting.OpenAIRealtime -> {
             check(provider.apiKey.isNotBlank()) { context.getString(R.string.chat_page_voice_configure_key) }
             OpenAIRealtimeASRController(context, client, provider)
+        }
+        is ASRProviderSetting.OpenRouter -> {
+            check(provider.apiKey.isNotBlank()) { context.getString(R.string.chat_page_voice_configure_key) }
+            // OpenRouter uses HTTP-based transcription
+            OpenRouterHttpASRController(provider, client, scope)
         }
         is ASRProviderSetting.DashScope -> {
             check(provider.apiKey.isNotBlank()) { context.getString(R.string.chat_page_voice_configure_key) }

@@ -49,6 +49,9 @@ data class Assistant(
     val modeInjectionIds: Set<Uuid> = emptySet(), // 关联的模式注入 ID
     val lorebookIds: Set<Uuid> = emptySet(), // 关联的 Lorebook ID
     val enabledSkills: Set<String> = emptySet(), // 启用的 skill 名称列表
+    // システムアシスタント（電源ボタンなどで呼ばれるデジタルアシスタント）専用の本体。
+    // true のアシスタントは通常チャットの選択 UI に出さず、アシスタントモードだけが使う
+    val isDigitalAssistant: Boolean = false,
     val enableTimeReminder: Boolean = false, // 时间间隔提醒注入
     val timeReminderIntervalMinutes: Int = 60, // 时间提醒间隔（分钟，至少 1 分钟）
     val allowConversationSystemPrompt: Boolean = false, // 允许对话单独重写 system prompt

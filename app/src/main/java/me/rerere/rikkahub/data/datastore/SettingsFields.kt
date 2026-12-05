@@ -162,6 +162,9 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
             decode = { Uuid.parse(it) },
         ),
 
+        // アシスタントモード
+        json(ASSISTANT_SETTING, Settings::assistantSetting) { copy(assistantSetting = it) },
+
         // Web Server
         plain(WEB_SERVER_ENABLED, Settings::webServerEnabled) { copy(webServerEnabled = it) },
         plain(WEB_SERVER_PORT, Settings::webServerPort) { copy(webServerPort = it) },

@@ -293,6 +293,12 @@ fun SettingPreferencesGeneralPage(vm: SettingVM = koinViewModel()) {
                         headlineContent = { Text(stringResource(R.string.setting_display_page_auto_play_tts_title)) },
                     )
                     switchItem(
+                        checked = displaySetting.ttsScriptRewriteEnabled,
+                        onCheckedChange = { updateDisplaySetting(displaySetting.copy(ttsScriptRewriteEnabled = it)) },
+                        supportingContent = { Text(stringResource(R.string.setting_display_page_tts_script_rewrite_desc)) },
+                        headlineContent = { Text(stringResource(R.string.setting_display_page_tts_script_rewrite_title)) },
+                    )
+                    switchItem(
                         checked = displaySetting.voiceModeListenWhileReplying,
                         onCheckedChange = { updateDisplaySetting(displaySetting.copy(voiceModeListenWhileReplying = it)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_voice_listen_while_replying_desc)) },

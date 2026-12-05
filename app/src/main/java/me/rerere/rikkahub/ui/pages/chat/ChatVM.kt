@@ -70,6 +70,9 @@ private const val DRAFT_SAVE_DEBOUNCE_MS = 300L
 
 class ChatVM(
     id: String,
+    val assistantMode: Boolean = false,
+    val autoSpeak: Boolean = false,
+    val voicePrompt: String? = null,
     private val context: Application,
     private val settingsStore: SettingsStore,
     private val chatService: ChatService,

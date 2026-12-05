@@ -32,7 +32,10 @@ internal fun Settings.withBuiltInDefaults(): Settings {
         }
     }.toMutableList()
     // 内置助手可以删除，只在一个都不剩时补回，不按 id 逐个补齐
-    val assistants = this.assistants.ifEmpty { DEFAULT_ASSISTANTS }
+    val normalAssistants = this.assistants.filter { !it.isDigitalAssistant }.ifEmpty { DEFAULT_ASSISTANTS }
+    // デジタルアシスタント（システムアシスタント用の専用本体）は常に 1 つだけ存在させる
+    val digitalAssistant = this.assistants.firstOrNull { it.isDigitalAssistant } ?: DEFAULT_DIGITAL_ASSISTANT
+    val assistants = normalAssistants + digitalAssistant
     val ttsProviders = this.ttsProviders.ifEmpty { DEFAULT_TTS_PROVIDERS }.toMutableList()
     DEFAULT_TTS_PROVIDERS.forEach { defaultTTSProvider ->
         if (ttsProviders.none { provider -> provider.id == defaultTTSProvider.id }) {
@@ -55,11 +58,21 @@ internal fun Settings.withoutInvalidReferences(): Settings {
     val validQuickMessageIds = settings.quickMessages.map { it.id }.toSet()
     val validModelIds by lazy { settings.providers.flatMap { it.models }.mapTo(HashSet()) { it.id } }
     val asrProviders = settings.asrProviders.distinctBy { it.id }
+    // アシスタントモードの参照先も同じように、消えた ID を null（＝既定に従う）へ戻す。
+    // assistantId は廃止済みなので読み込み後に放置して良いが、正規化で維持はしない
+    val assistantSetting = settings.assistantSetting.copy(
+        chatModelId = settings.assistantSetting.chatModelId?.takeIf { it in validModelIds },
+        ttsProviderId = settings.assistantSetting.ttsProviderId
+            ?.takeIf { id -> settings.ttsProviders.any { it.id == id } },
+        asrProviderId = settings.assistantSetting.asrProviderId
+            ?.takeIf { id -> asrProviders.any { it.id == id } },
+    )
     return settings.copy(
-        // 选中的助手被删除后改选第一个，避免直接读 assistantId 的地方拿到失效的 ID
+        // 选中的助手被删除后改选第一个，避免直接读 assistantId 的地方拿到失效的 ID；
+        // デジタルアシスタントは通常チャットの「現在のアシスタント」には選ばせない
         assistantId = settings.assistantId
-            .takeIf { id -> settings.assistants.any { it.id == id } }
-            ?: settings.assistants.firstOrNull()?.id
+            .takeIf { id -> settings.assistants.any { it.id == id && !it.isDigitalAssistant } }
+            ?: settings.assistants.firstOrNull { !it.isDigitalAssistant }?.id
             ?: settings.assistantId,
         providers = settings.providers.distinctBy { it.id }.map { provider ->
             provider.copyProvider(models = provider.models.distinctBy { model -> model.id })
@@ -89,6 +102,7 @@ internal fun Settings.withoutInvalidReferences(): Settings {
         selectedASRProviderId = settings.selectedASRProviderId
             ?.takeIf { id -> asrProviders.any { provider -> provider.id == id } }
             ?: asrProviders.firstOrNull()?.id,
+        assistantSetting = assistantSetting,
         favoriteModels = settings.favoriteModels.filter { it in validModelIds }.distinct(),
         modeInjections = settings.modeInjections.distinctBy { it.id },
         lorebooks = settings.lorebooks.distinctBy { it.id },
@@ -101,6 +115,9 @@ private fun Settings.withValuesInRange(): Settings = copy(
     searchServiceSelected = searchServiceSelected.coerceIn(0, (searchServices.size - 1).coerceAtLeast(0)),
     defaultTTSPlaybackSpeed = defaultTTSPlaybackSpeed.coerceIn(0.5f, 2.0f),
     autoCompressThreshold = autoCompressThreshold.coerceIn(AUTO_COMPRESS_THRESHOLD_RANGE),
+    assistantSetting = assistantSetting.copy(
+        playbackSpeed = assistantSetting.playbackSpeed.coerceIn(ASSISTANT_PLAYBACK_SPEED_RANGE),
+    ),
 )
 
 /** 自动压缩触发比例的可选范围，设置页的滑块也用它 */

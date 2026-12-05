@@ -104,14 +104,14 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
     var cloneTarget by remember { mutableStateOf<Assistant?>(null) }
     var cloneWithMemories by remember { mutableStateOf(false) }
 
-    // 根据搜索关键词和选中的标签过滤助手
+    // 根据搜索关键词和选中的标签过滤助手（デジタルアシスタントは通常チャット用の一覧に出さない）
     val filteredAssistants = remember(settings.assistants, selectedTagIds, searchQuery) {
         settings.assistants.filter { assistant ->
-            val matchesSearch = searchQuery.isBlank() ||
-                assistant.name.contains(searchQuery, ignoreCase = true)
-            val matchesTags = selectedTagIds.isEmpty() ||
-                assistant.tags.any { tagId -> tagId in selectedTagIds }
-            matchesSearch && matchesTags
+            !assistant.isDigitalAssistant &&
+                (searchQuery.isBlank() ||
+                    assistant.name.contains(searchQuery, ignoreCase = true)) &&
+                (selectedTagIds.isEmpty() ||
+                    assistant.tags.any { tagId -> tagId in selectedTagIds })
         }
     }
 
@@ -503,7 +503,8 @@ private fun AssistantItem(
                         text = stringResource(R.string.assistant_page_delete),
                         icon = HugeIcons.Delete01,
                         destructive = true,
-                        enabled = settings.assistants.size > 1,
+                        // デジタルアシスタントはこの一覧に出ないので通常のアシスタントだけで数える
+                        enabled = settings.assistants.count { !it.isDigitalAssistant } > 1,
                         onClick = onDelete,
                     ),
                 )

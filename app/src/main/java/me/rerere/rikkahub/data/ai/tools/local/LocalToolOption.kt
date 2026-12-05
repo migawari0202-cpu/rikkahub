@@ -34,6 +34,10 @@ sealed class LocalToolOption {
     data object Calendar : LocalToolOption()
 
     @Serializable
+    @SerialName("location")
+    data object Location : LocalToolOption()
+
+    @Serializable
     @SerialName("chart_display")
     data object ChartDisplay : LocalToolOption()
 

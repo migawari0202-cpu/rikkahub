@@ -23,6 +23,7 @@ import me.rerere.ui.components.SelectTextField
 val ASRProviderSetting.typeName: String
     get() = when (this) {
         is ASRProviderSetting.OpenAIRealtime -> "OpenAI Realtime"
+        is ASRProviderSetting.OpenRouter -> "OpenRouter"
         is ASRProviderSetting.DashScope -> "DashScope"
         is ASRProviderSetting.Volcengine -> "Volcengine"
         is ASRProviderSetting.MiMo -> "MiMo"
@@ -41,7 +42,7 @@ fun ASRProviderConfigure(
         modifier = modifier.verticalScroll(rememberScrollState())
     ) {
         CardGroup {
-            // 类型在新建时选定，之后不能改
+            // 类型在新建时选定，之后不�E改
             item(
                 headlineContent = { Text(stringResource(R.string.setting_asr_configure_provider_type)) },
                 supportingContent = { Text(stringResource(R.string.setting_asr_configure_provider_type_desc)) },
@@ -64,6 +65,7 @@ fun ASRProviderConfigure(
         CardGroup {
             when (setting) {
                 is ASRProviderSetting.OpenAIRealtime -> openAIRealtimeASRItems(setting, onValueChange)
+                is ASRProviderSetting.OpenRouter -> openRouterASRItems(setting, onValueChange)
                 is ASRProviderSetting.DashScope -> dashScopeASRItems(setting, onValueChange)
                 is ASRProviderSetting.Volcengine -> volcengineASRItems(setting, onValueChange)
                 is ASRProviderSetting.MiMo -> miMoASRItems(setting, onValueChange)
@@ -75,7 +77,183 @@ fun ASRProviderConfigure(
 }
 
 private fun CardGroupScope.openAIRealtimeASRItems(
-    setting: ASRProviderSetting.OpenAIRealtime,
+    setting: ASRProviderSetting,
+    onValueChange: (ASRProviderSetting) -> Unit
+) {
+    // Helper to extract OpenAIRealtime-like properties
+    val apiKey = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.apiKey
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val websocketUrl = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.websocketUrl
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val model = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.model
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val language = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.language
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val prompt = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.prompt
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val sampleRate = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.sampleRate
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val vadThreshold = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.vadThreshold
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val prefixPaddingMs = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.prefixPaddingMs
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+    val silenceDurationMs = when (setting) {
+        is ASRProviderSetting.OpenAIRealtime -> setting.silenceDurationMs
+        else -> throw IllegalArgumentException("Unsupported provider type")
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_openai_api_key_desc)) }
+    ) {
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { onValueChange(when (setting) {
+                is ASRProviderSetting.OpenAIRealtime -> setting.copy(apiKey = it)
+                else -> setting
+            }) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("sk-...") }
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_websocket_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_openai_websocket_desc)) }
+    ) {
+        OutlinedTextField(
+            value = websocketUrl,
+            onValueChange = { onValueChange(when (setting) {
+                is ASRProviderSetting.OpenAIRealtime -> setting.copy(websocketUrl = it)
+                else -> setting
+            }) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("wss://your-router.example.com/v1/realtime") }
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_model_desc)) }
+    ) {
+        OutlinedTextField(
+            value = model,
+            onValueChange = { onValueChange(when (setting) {
+                is ASRProviderSetting.OpenAIRealtime -> setting.copy(model = it)
+                else -> setting
+            }) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("gpt-4o-transcribe") }
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_language)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_language_iso_desc)) }
+    ) {
+        OutlinedTextField(
+            value = language,
+            onValueChange = { onValueChange(when (setting) {
+                is ASRProviderSetting.OpenAIRealtime -> setting.copy(language = it)
+                else -> setting
+            }) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("auto") }
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_prompt)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_prompt_desc)) }
+    ) {
+        OutlinedTextField(
+            value = prompt,
+            onValueChange = { onValueChange(when (setting) {
+                is ASRProviderSetting.OpenAIRealtime -> setting.copy(prompt = it)
+                else -> setting
+            }) },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            placeholder = { Text("Optional") }
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_vad_threshold)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_vad_desc)) }
+    ) {
+        OutlinedNumberInput(
+            value = vadThreshold,
+            onValueChange = { value ->
+                if (value in 0.0f..1.0f) {
+                    onValueChange(when (setting) {
+                        is ASRProviderSetting.OpenAIRealtime -> setting.copy(vadThreshold = value)
+                        else -> setting
+                    })
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = "VAD Threshold"
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_prefix_padding)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_prefix_padding_desc)) }
+    ) {
+        OutlinedNumberInput(
+            value = prefixPaddingMs,
+            onValueChange = { value ->
+                if (value in 0..2000) {
+                    onValueChange(when (setting) {
+                        is ASRProviderSetting.OpenAIRealtime -> setting.copy(prefixPaddingMs = value)
+                        else -> setting
+                    })
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = "Prefix Padding"
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_silence_duration)) },
+        supportingContent = { Text(stringResource(R.string.setting_asr_configure_silence_duration_desc)) }
+    ) {
+        OutlinedNumberInput(
+            value = silenceDurationMs,
+            onValueChange = { value ->
+                if (value in 100..5000) {
+                    onValueChange(when (setting) {
+                        is ASRProviderSetting.OpenAIRealtime -> setting.copy(silenceDurationMs = value)
+                        else -> setting
+                    })
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = "Silence Duration"
+        )
+    }
+}
+
+private fun CardGroupScope.openRouterASRItems(
+    setting: ASRProviderSetting.OpenRouter,
     onValueChange: (ASRProviderSetting) -> Unit
 ) {
     formItem(
@@ -91,14 +269,14 @@ private fun CardGroupScope.openAIRealtimeASRItems(
     }
 
     formItem(
-        headlineContent = { Text(stringResource(R.string.setting_asr_configure_websocket_url)) },
-        supportingContent = { Text(stringResource(R.string.setting_asr_configure_openai_websocket_desc)) }
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_base_url)) },
+        supportingContent = { Text("HTTP API 地址为 {Base URL}/v1/audio/transcriptions") }
     ) {
         OutlinedTextField(
-            value = setting.websocketUrl,
-            onValueChange = { onValueChange(setting.copy(websocketUrl = it)) },
+            value = setting.baseUrl,
+            onValueChange = { onValueChange(setting.copy(baseUrl = it)) },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("wss://api.openai.com/v1/realtime?intent=transcription") }
+            placeholder = { Text("https://api.openrouter.ai") }
         )
     }
 
@@ -110,7 +288,7 @@ private fun CardGroupScope.openAIRealtimeASRItems(
             value = setting.model,
             onValueChange = { onValueChange(setting.copy(model = it)) },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("gpt-4o-transcribe") }
+            placeholder = { Text("openai/gpt-4o-transcribe") }
         )
     }
 
@@ -127,66 +305,21 @@ private fun CardGroupScope.openAIRealtimeASRItems(
     }
 
     formItem(
-        headlineContent = { Text(stringResource(R.string.setting_asr_configure_prompt)) },
-        supportingContent = { Text(stringResource(R.string.setting_asr_configure_prompt_desc)) }
+        headlineContent = { Text(stringResource(R.string.setting_asr_configure_sample_rate)) },
+        supportingContent = { Text("录音釁E��玁E��E6000 Hz 即可满足证E��") }
     ) {
-        OutlinedTextField(
-            value = setting.prompt,
-            onValueChange = { onValueChange(setting.copy(prompt = it)) },
+        SelectTextField(
+            value = "${setting.sampleRate} Hz",
+            options = OPENROUTER_ASR_SAMPLE_RATES,
+            onOptionSelected = { onValueChange(setting.copy(sampleRate = it)) },
+            readOnly = true,
+            optionToString = { "$it Hz" },
             modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            placeholder = { Text("Optional") }
-        )
-    }
-
-    formItem(
-        headlineContent = { Text(stringResource(R.string.setting_asr_configure_vad_threshold)) },
-        supportingContent = { Text(stringResource(R.string.setting_asr_configure_vad_desc)) }
-    ) {
-        OutlinedNumberInput(
-            value = setting.vadThreshold,
-            onValueChange = { value ->
-                if (value in 0.0f..1.0f) {
-                    onValueChange(setting.copy(vadThreshold = value))
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = "VAD Threshold"
-        )
-    }
-
-    formItem(
-        headlineContent = { Text(stringResource(R.string.setting_asr_configure_prefix_padding)) },
-        supportingContent = { Text(stringResource(R.string.setting_asr_configure_prefix_padding_desc)) }
-    ) {
-        OutlinedNumberInput(
-            value = setting.prefixPaddingMs,
-            onValueChange = { value ->
-                if (value in 0..2000) {
-                    onValueChange(setting.copy(prefixPaddingMs = value))
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = "Prefix Padding"
-        )
-    }
-
-    formItem(
-        headlineContent = { Text(stringResource(R.string.setting_asr_configure_silence_duration)) },
-        supportingContent = { Text(stringResource(R.string.setting_asr_configure_silence_duration_desc)) }
-    ) {
-        OutlinedNumberInput(
-            value = setting.silenceDurationMs,
-            onValueChange = { value ->
-                if (value in 100..5000) {
-                    onValueChange(setting.copy(silenceDurationMs = value))
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = "Silence Duration"
         )
     }
 }
+
+private val OPENROUTER_ASR_SAMPLE_RATES = listOf(8000, 16000, 22050, 24000, 32000, 44100, 48000)
 
 private fun CardGroupScope.dashScopeASRItems(
     setting: ASRProviderSetting.DashScope,
@@ -528,7 +661,7 @@ private fun CardGroupScope.stepASRItems(
         supportingContent = { Text(stringResource(R.string.setting_asr_configure_step_hotwords_desc)) }
     ) {
         OutlinedTextField(
-            // 用逗号分隔展示, 输入时按逗号 split 回 List
+            // 用逗号刁E��展示, 输�E时按逗号 split 囁EList
             value = setting.hotwords.joinToString(","),
             onValueChange = { text ->
                 val list = text.split(",")
@@ -537,7 +670,7 @@ private fun CardGroupScope.stepASRItems(
                 onValueChange(setting.copy(hotwords = list))
             },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("热词1, 热词2, 热词3") }
+            placeholder = { Text("热证E, 热证E, 热证E") }
         )
     }
 }
@@ -548,7 +681,7 @@ private fun CardGroupScope.deepSeekASRItems(
 ) {
     formItem(
         headlineContent = { Text(stringResource(R.string.setting_asr_configure_api_key)) },
-        supportingContent = { Text("DeepSeek 开放平台的 API Key") }
+        supportingContent = { Text("DeepSeek 开放平台皁EAPI Key") }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -572,7 +705,7 @@ private fun CardGroupScope.deepSeekASRItems(
 
     formItem(
         headlineContent = { Text(stringResource(R.string.setting_asr_configure_sample_rate)) },
-        supportingContent = { Text("录音采样率，16000 Hz 即可满足识别") }
+        supportingContent = { Text("录音釁E��玁E��E6000 Hz 即可满足证E��") }
     ) {
         SelectTextField(
             value = "${setting.sampleRate} Hz",
@@ -586,7 +719,7 @@ private fun CardGroupScope.deepSeekASRItems(
 
     formItem(
         headlineContent = { Text(stringResource(R.string.setting_asr_configure_segment_duration)) },
-        supportingContent = { Text("录音每满多少秒上传识别一段，0 表示停止录音时才上传。单段最长约 110 秒，超出会自动切段") }
+        supportingContent = { Text("录音每满多少秒上传证E��一段�E�E 表示停止录音时才上传。单段最长约 110 秒，趁E�E会�E动刁E��") }
     ) {
         OutlinedNumberInput(
             value = setting.segmentDurationSec,
@@ -602,3 +735,5 @@ private fun CardGroupScope.deepSeekASRItems(
 }
 
 private val DEEPSEEK_ASR_SAMPLE_RATES = listOf(8000, 16000, 22050, 24000, 32000, 44100, 48000)
+
+

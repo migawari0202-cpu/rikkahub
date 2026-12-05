@@ -28,6 +28,7 @@ enum class UsageSource {
     TRANSLATION,
     MEMORY,
     OCR,
+    TTS_SCRIPT,
 }
 
 /** 记录用量时附带的归属信息 */

@@ -234,7 +234,12 @@ val dataSourceModule = module {
             .addNetworkInterceptor(RequestLoggingInterceptor())
             .addInterceptor(AIRequestInterceptor())
             .addInterceptor(HttpLoggingInterceptor().apply {
+                redactHeader("Authorization")
                 redactHeader("Proxy-Authorization")
+                redactHeader("x-api-key")
+                redactHeader("api-key")
+                redactHeader("x-goog-api-key")
+                redactHeader("anthropic-api-key")
                 level = HttpLoggingInterceptor.Level.HEADERS
             })
             .build()

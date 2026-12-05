@@ -10,6 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import me.rerere.asr.ASRController
@@ -19,6 +22,7 @@ import me.rerere.asr.providers.DashScopeASRController
 import me.rerere.asr.providers.DeepSeekASRController
 import me.rerere.asr.providers.MiMoASRController
 import me.rerere.asr.providers.OpenAIRealtimeASRController
+import me.rerere.asr.providers.OpenRouterHttpASRController
 import me.rerere.asr.providers.StepASRController
 import me.rerere.asr.providers.VolcengineASRController
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -34,7 +38,7 @@ fun rememberCustomAsrState(): CustomAsrState {
     val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
 
     val asrState = remember {
-        CustomAsrStateImpl(context.applicationContext, httpClient)
+        CustomAsrStateImpl(context.applicationContext, httpClient, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 
     DisposableEffect(settings.selectedASRProviderId, settings.asrProviders) {
@@ -60,7 +64,8 @@ interface CustomAsrState {
 
 private class CustomAsrStateImpl(
     private val context: Context,
-    private val httpClient: OkHttpClient
+    private val httpClient: OkHttpClient,
+    private val scope: CoroutineScope
 ) : CustomAsrState {
     private var controller: ASRController? = null
     private val idleState = MutableStateFlow(ASRState())
@@ -110,6 +115,12 @@ private class CustomAsrStateImpl(
             is ASRProviderSetting.OpenAIRealtime -> {
                 if (provider.apiKey.isBlank()) return null
                 OpenAIRealtimeASRController(context, httpClient, provider)
+            }
+
+            is ASRProviderSetting.OpenRouter -> {
+                if (provider.apiKey.isBlank()) return null
+                // OpenRouter uses HTTP-based transcription
+                OpenRouterHttpASRController(provider, httpClient, scope)
             }
 
             is ASRProviderSetting.DashScope -> {

@@ -37,7 +37,10 @@ private const val SYNTHESIS_RETRY_BASE_DELAY_MS = 500L
  */
 class TtsController(
     context: Context,
-    private val ttsManager: TTSManager
+    private val ttsManager: TTSManager,
+    // 合成に失敗したときの代替先。アシスタントモードでは端末標準の読み上げを渡す。
+    // 選択中のプロバイダと同じ ID のときは何もしない
+    private val fallbackProvider: TTSProviderSetting? = null,
 ) {
     // 协程作用域
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -255,9 +258,27 @@ class TtsController(
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         Log.e(TAG, "Synthesis error", e)
-                        _error.update { e.message ?: "TTS synthesis error" }
-                        processedCount++
-                        continue
+                        // 選択したエンジンが通信エラー等で失敗したとき、代替エンジンでもう一度だけ試す
+                        val fallback = fallbackProvider
+                        val recovered = if (fallback != null && fallback.id != provider.id) {
+                            try {
+                                awaitOrCreate(chunk, fallback)
+                            } catch (e2: Exception) {
+                                if (e2 is CancellationException) throw e2
+                                Log.e(TAG, "Fallback synthesis error", e2)
+                                null
+                            }
+                        } else {
+                            null
+                        }
+                        if (recovered != null) {
+                            _error.update { null }
+                            recovered
+                        } else {
+                            _error.update { e.message ?: "TTS synthesis error" }
+                            processedCount++
+                            continue
+                        }
                     }
 
                     // 播放

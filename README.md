@@ -1,3 +1,14 @@
+> [!IMPORTANT]
+> **Unofficial personal fork — this is not the official RikkaHub repository.**
+>
+> This repository is maintained by an individual for personal use and code storage only. It is not affiliated with, maintained by, or endorsed by the upstream RikkaHub project or its maintainers. Any APK stored here is a personal build for the owner's own use, not an official RikkaHub release. Please do not direct support requests for this fork to the upstream maintainers.
+>
+> 本リポジトリは、個人利用とコード保管のみを目的とする非公式フォークです。本家 RikkaHub のプロジェクトや開発者とは無関係で、公式リリースや公式サポートではありません。ここに置く APK も個人用ビルドです。
+>
+> This fork is based on [RikkaHub](https://github.com/rikkahub/rikkahub) and is distributed under the AGPL-3.0 license. See [LICENSE](LICENSE).
+>
+> Personal device build: [RikkaHub 3.3.3 · GitHub Debug · ARM64 APK](artifacts/rikkahub-3.3.3-github-arm64-v8a-debug.apk)
+
 <div align="center">
   <img src="docs/icon.png" alt="App Icon" width="100" />
   <h1>RikkaHub</h1>

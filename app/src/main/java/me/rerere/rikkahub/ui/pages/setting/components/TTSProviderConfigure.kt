@@ -59,6 +59,7 @@ fun TTSProviderConfigure(
                         is TTSProviderSetting.FishAudio -> "Fish Audio"
                         is TTSProviderSetting.Volcengine -> "火山引擎"
                         is TTSProviderSetting.DeepSeek -> "DeepSeek"
+                        is TTSProviderSetting.Aniwaffle -> "Aniwaffle"
                     },
                     options = TTSProviderSetting.Types,
                     readOnly = true,
@@ -78,6 +79,7 @@ fun TTSProviderConfigure(
                             TTSProviderSetting.Volcengine::class -> "火山引擎"
                             TTSProviderSetting.Step::class -> "Step"
                             TTSProviderSetting.DeepSeek::class -> "DeepSeek"
+                            TTSProviderSetting.Aniwaffle::class -> "Aniwaffle"
                             else -> providerClass.simpleName ?: "Unknown"
                         }
                     },
@@ -142,6 +144,8 @@ fun TTSProviderConfigure(
 
                             TTSProviderSetting.DeepSeek::class -> TTSProviderSetting.DeepSeek(id = setting.id)
 
+                            TTSProviderSetting.Aniwaffle::class -> TTSProviderSetting.Aniwaffle(id = setting.id)
+
                             else -> setting
                         }
                         onValueChange(newSetting)
@@ -180,6 +184,7 @@ fun TTSProviderConfigure(
                 is TTSProviderSetting.Step -> stepTTSItems(setting, onValueChange)
                 is TTSProviderSetting.Volcengine -> volcengineTTSItems(setting, onValueChange)
                 is TTSProviderSetting.DeepSeek -> deepSeekTTSItems(setting, onValueChange)
+                is TTSProviderSetting.Aniwaffle -> aniwaffleTTSItems(setting, onValueChange)
             }
         }
     }
@@ -1372,6 +1377,83 @@ private fun CardGroupScope.deepSeekTTSItems(
             options = voices,
             onValueChange = { onValueChange(setting.copy(voiceId = it)) },
             onOptionSelected = { (voiceId, _) -> onValueChange(setting.copy(voiceId = voiceId)) },
+            optionToString = { (_, label) -> label },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+private fun CardGroupScope.aniwaffleTTSItems(
+    setting: TTSProviderSetting.Aniwaffle,
+    onValueChange: (TTSProviderSetting) -> Unit
+) {
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text("Aniwaffle workspace API key (awp_...)") }
+    ) {
+        OutlinedTextField(
+            value = setting.apiKey,
+            onValueChange = { onValueChange(setting.copy(apiKey = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("awp_...") },
+            singleLine = true,
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text("Requests go to {Base URL}/v1/tts") }
+    ) {
+        OutlinedTextField(
+            value = setting.baseUrl,
+            onValueChange = { onValueChange(setting.copy(baseUrl = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("https://aniwaffle.com") },
+            singleLine = true,
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice_id)) },
+        supportingContent = { Text("Voice ID from GET /v1/voices, e.g. builtin_voice_051 (Maki)") }
+    ) {
+        OutlinedTextField(
+            value = setting.voiceId,
+            onValueChange = { onValueChange(setting.copy(voiceId = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("builtin_voice_051") },
+            singleLine = true,
+        )
+    }
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text("Optional Waffle model ID; leave empty for the default (Waffle Mono)") }
+    ) {
+        OutlinedTextField(
+            value = setting.model,
+            onValueChange = { onValueChange(setting.copy(model = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("waffle:0.1-beta") },
+            singleLine = true,
+        )
+    }
+
+    val outputFormats = listOf(
+        "pcm_48000" to "PCM 48 kHz",
+        "pcm_44100" to "PCM 44.1 kHz",
+        "pcm_24000" to "PCM 24 kHz",
+        "aac_44100_128" to "AAC 44.1 kHz 128 kbps",
+    )
+    formItem(
+        headlineContent = { Text("Output format") },
+        supportingContent = { Text("PCM is wrapped as WAV by the player; AAC is Waffle Mono only") }
+    ) {
+        SelectTextField(
+            value = setting.outputFormat,
+            options = outputFormats,
+            onValueChange = { onValueChange(setting.copy(outputFormat = it)) },
+            onOptionSelected = { (format, _) -> onValueChange(setting.copy(outputFormat = format)) },
             optionToString = { (_, label) -> label },
             modifier = Modifier.fillMaxWidth()
         )

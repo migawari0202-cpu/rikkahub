@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.asr.ASRProviderSetting
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Delete01
@@ -68,7 +65,6 @@ import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.context.LocalTTSState
-import me.rerere.rikkahub.ui.pages.setting.components.ASRProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderEditSheet
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderTypeSheet
 import me.rerere.rikkahub.ui.pages.setting.components.TTSProviderConfigure
@@ -80,23 +76,16 @@ import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private enum class SpeechTab(
-    override val icon: ImageVector,
-    @param:StringRes private val labelRes: Int,
-) : PagerTab {
-    TTS(HugeIcons.VolumeHigh, R.string.speech_tab_tts),
-    ASR(HugeIcons.Mic01, R.string.speech_tab_asr);
-
+private object SpeechTab : PagerTab {
+    override val icon: ImageVector = HugeIcons.VolumeHigh
     override val label: String
-        @Composable get() = stringResource(labelRes)
+        @Composable get() = stringResource(R.string.speech_tab_tts)
 }
 
 @Composable
 fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var editingTTSProvider by remember { mutableStateOf<TTSProviderSetting?>(null) }
-    var editingASRProvider by remember { mutableStateOf<ASRProviderSetting?>(null) }
-    val pagerState = rememberPagerState { SpeechTab.entries.size }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -109,22 +98,11 @@ fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
                     BackButton()
                 },
                 actions = {
-                    when (SpeechTab.entries[pagerState.targetPage]) {
-                        SpeechTab.TTS -> AddTTSProviderButton {
-                            vm.updateSettings { latest ->
-                                latest.copy(
-                                    ttsProviders = listOf(it) + latest.ttsProviders
-                                )
-                            }
-                        }
-
-                        SpeechTab.ASR -> AddASRProviderButton {
-                            vm.updateSettings { latest ->
-                                latest.copy(
-                                    asrProviders = listOf(it) + latest.asrProviders,
-                                    selectedASRProviderId = latest.selectedASRProviderId ?: it.id
-                                )
-                            }
+                    AddTTSProviderButton {
+                        vm.updateSettings { latest ->
+                            latest.copy(
+                                ttsProviders = listOf(it) + latest.ttsProviders
+                            )
                         }
                     }
                 },
@@ -141,33 +119,11 @@ fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
         ) {
-            PagerTabs(
-                pagerState = pagerState,
-                tabs = SpeechTab.entries,
-                modifier = Modifier.padding(bottom = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+            TTSProviderList(
+                settings = settings,
+                onUpdateSettings = vm::updateSettings,
+                onEdit = { editingTTSProvider = it },
             )
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) { page ->
-                when (SpeechTab.entries[page]) {
-                    SpeechTab.TTS -> TTSProviderList(
-                        settings = settings,
-                        onUpdateSettings = vm::updateSettings,
-                        onEdit = { editingTTSProvider = it },
-                    )
-
-                    SpeechTab.ASR -> ASRProviderList(
-                        settings = settings,
-                        onUpdateSettings = vm::updateSettings,
-                        onEdit = { editingASRProvider = it },
-                    )
-                }
-            }
         }
     }
 
@@ -184,22 +140,6 @@ fun SettingSpeechPage(vm: SettingVM = koinViewModel()) {
             onDismiss = { editingTTSProvider = null },
         ) { value, onValueChange, modifier ->
             TTSProviderConfigure(setting = value, onValueChange = onValueChange, modifier = modifier)
-        }
-    }
-
-    editingASRProvider?.let { provider ->
-        ProviderEditSheet(
-            title = stringResource(R.string.setting_asr_page_edit_provider),
-            initial = provider,
-            confirmText = stringResource(R.string.chat_page_save),
-            onConfirm = { edited ->
-                vm.updateSettings { latest ->
-                    latest.copy(asrProviders = latest.asrProviders.map { if (it.id == provider.id) edited else it })
-                }
-            },
-            onDismiss = { editingASRProvider = null },
-        ) { value, onValueChange, modifier ->
-            ASRProviderConfigure(setting = value, onValueChange = onValueChange, modifier = modifier)
         }
     }
 }
@@ -282,83 +222,6 @@ private fun TTSProviderList(
     }
 }
 
-@Composable
-private fun ASRProviderList(
-    settings: Settings,
-    onUpdateSettings: ((Settings) -> Settings) -> Unit,
-    onEdit: (ASRProviderSetting) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val lazyListState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        val newProviders = settings.asrProviders.toMutableList().apply {
-            add(to.index, removeAt(from.index))
-        }
-        onUpdateSettings { it.copy(asrProviders = newProviders) }
-    }
-    var deleteTarget by remember { mutableStateOf<ASRProviderSetting?>(null) }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        state = lazyListState
-    ) {
-        items(settings.asrProviders, key = { it.id }) { provider ->
-            ReorderableItem(
-                state = reorderableState,
-                key = provider.id
-            ) { isDragging ->
-                SpeechProviderItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(longPressReorder(isDragging)),
-                    name = provider.name.ifEmpty { stringResource(R.string.setting_asr_page_default_name) },
-                    typeName = provider.typeName,
-                    isSelected = settings.selectedASRProviderId == provider.id,
-                    onSelect = {
-                        onUpdateSettings { it.copy(selectedASRProviderId = provider.id) }
-                    },
-                    onEdit = {
-                        onEdit(provider)
-                    },
-                    onDelete = {
-                        deleteTarget = provider
-                    }
-                )
-            }
-        }
-    }
-
-    RikkaConfirmDialog(
-        show = deleteTarget != null,
-        title = stringResource(R.string.confirm_delete),
-        confirmText = stringResource(R.string.delete),
-        dismissText = stringResource(R.string.cancel),
-        onConfirm = {
-            deleteTarget?.let { target ->
-                val newProviders = settings.asrProviders.filter { it.id != target.id }
-                val newSelectedId =
-                    if (settings.selectedASRProviderId == target.id) {
-                        newProviders.firstOrNull()?.id
-                    } else {
-                        settings.selectedASRProviderId
-                    }
-                onUpdateSettings {
-                    it.copy(
-                        asrProviders = newProviders,
-                        selectedASRProviderId = newSelectedId
-                    )
-                }
-            }
-            deleteTarget = null
-        },
-        onDismiss = { deleteTarget = null },
-    ) {
-        Text(stringResource(R.string.common_delete_confirm_message, deleteTarget?.name.orEmpty()))
-    }
-}
-
 // 类型在配置面板里选，新建时默认是系统 TTS
 @Composable
 private fun AddTTSProviderButton(onAdd: (TTSProviderSetting) -> Unit) {
@@ -383,54 +246,6 @@ private fun AddTTSProviderButton(onAdd: (TTSProviderSetting) -> Unit) {
     }
 }
 
-// 新建时先选类型，再进配置面板
-@Composable
-private fun AddASRProviderButton(onAdd: (ASRProviderSetting) -> Unit) {
-    var showTypeSheet by remember { mutableStateOf(false) }
-    var newProvider by remember { mutableStateOf<ASRProviderSetting?>(null) }
-    val factories = remember {
-        listOf<() -> ASRProviderSetting>(
-            { ASRProviderSetting.OpenAIRealtime() },
-            { ASRProviderSetting.DashScope() },
-            { ASRProviderSetting.Volcengine() },
-            { ASRProviderSetting.MiMo() },
-            { ASRProviderSetting.Step() },
-            { ASRProviderSetting.DeepSeek() },
-        )
-    }
-
-    IconButton(
-        onClick = { showTypeSheet = true }
-    ) {
-        Icon(HugeIcons.Add01, stringResource(R.string.setting_asr_page_add_provider))
-    }
-
-    if (showTypeSheet) {
-        ProviderTypeSheet(
-            title = stringResource(R.string.setting_asr_page_add_provider),
-            types = factories,
-            typeName = { create -> remember(create) { create() }.typeName },
-            onSelect = { create ->
-                showTypeSheet = false
-                newProvider = create()
-            },
-            onDismiss = { showTypeSheet = false },
-        )
-    }
-
-    newProvider?.let { provider ->
-        ProviderEditSheet(
-            title = stringResource(R.string.setting_asr_page_add_provider),
-            initial = provider,
-            confirmText = stringResource(R.string.setting_tts_page_add),
-            onConfirm = onAdd,
-            onDismiss = { newProvider = null },
-        ) { value, onValueChange, modifier ->
-            ASRProviderConfigure(setting = value, onValueChange = onValueChange, modifier = modifier)
-        }
-    }
-}
-
 private val TTSProviderSetting.typeName: String
     @Composable get() = when (this) {
         is TTSProviderSetting.OpenAI -> stringResource(R.string.setting_tts_page_provider_openai)
@@ -446,6 +261,7 @@ private val TTSProviderSetting.typeName: String
         is TTSProviderSetting.FishAudio -> "Fish Audio"
         is TTSProviderSetting.Volcengine -> "火山引擎"
         is TTSProviderSetting.DeepSeek -> "DeepSeek"
+        is TTSProviderSetting.Aniwaffle -> "Aniwaffle"
     }
 
 // TTS 和 ASR 列表共用的服务商卡片，点卡片编辑，点单选圈设为当前使用

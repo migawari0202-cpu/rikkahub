@@ -61,12 +61,20 @@ import me.rerere.ui.toast.rememberToasterState
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.model.AssistantConversationTarget
+import me.rerere.rikkahub.data.model.ACTION_ASSISTANT_CHAT
+import me.rerere.rikkahub.data.model.ACTION_ASSISTANT_SETTINGS
+import me.rerere.rikkahub.data.model.EXTRA_ASSISTANT_AUTO_SPEAK
+import me.rerere.rikkahub.data.model.EXTRA_ASSISTANT_VOICE_PROMPT
+import me.rerere.rikkahub.data.model.EXTRA_CONVERSATION_ID
+import me.rerere.rikkahub.data.model.assistantSettingsIntent
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
 import me.rerere.rikkahub.data.db.MigrationState
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
 import me.rerere.rikkahub.data.repository.MediaCreationRepository
 import me.rerere.rikkahub.service.MediaCreationForegroundService
+import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.activity.SafeModeActivity
 import me.rerere.rikkahub.ui.components.ui.TTSController
 import me.rerere.rikkahub.ui.context.LocalASRState
@@ -129,6 +137,7 @@ import me.rerere.rikkahub.ui.pages.setting.SettingProviderDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingProviderPage
 import me.rerere.rikkahub.ui.pages.setting.SettingSearchDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingSearchPage
+import me.rerere.rikkahub.ui.pages.setting.SettingAssistantModePage
 import me.rerere.rikkahub.ui.pages.setting.SettingMediaPage
 import me.rerere.rikkahub.ui.pages.setting.SettingMediaProviderDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingSpeechPage
@@ -149,7 +158,6 @@ import kotlin.uuid.Uuid
 private const val TAG = "RouteActivity"
 private const val ACTION_TRANSLATE = "me.rerere.rikkahub.action.TRANSLATE"
 private const val ACTION_MEDIA_CREATION = "me.rerere.rikkahub.action.MEDIA_CREATION"
-private const val EXTRA_CONVERSATION_ID = "conversationId"
 
 /** 打开指定会话的聊天页 */
 fun conversationIntent(context: Context, conversationId: String): Intent =
@@ -162,6 +170,7 @@ class RouteActivity : ComponentActivity() {
     private val okHttpClient by inject<OkHttpClient>()
     private val settingsStore by inject<SettingsStore>()
     private val mediaCreationRepository by inject<MediaCreationRepository>()
+    private val chatService by inject<ChatService>()
     private var navStack: MutableList<NavKey>? = null
     private val pendingIntents = ArrayDeque<Intent>()
 
@@ -239,6 +248,20 @@ class RouteActivity : ComponentActivity() {
         }
         val destination = when (intent.action) {
             ACTION_TRANSLATE -> Screen.Translator
+            ACTION_ASSISTANT_SETTINGS -> Screen.SettingAssistantMode
+            ACTION_ASSISTANT_CHAT, Intent.ACTION_ASSIST -> {
+                lifecycleScope.launch {
+                    val target = resolveAssistantTarget(intent)
+                    val destination = Screen.Chat(
+                        id = target.conversationId.toString(),
+                        assistantMode = true,
+                        autoSpeak = intent.getBooleanExtra(EXTRA_ASSISTANT_AUTO_SPEAK, false),
+                        voicePrompt = intent.getStringExtra(EXTRA_ASSISTANT_VOICE_PROMPT),
+                    )
+                    if (backStack.lastOrNull() != destination) backStack.add(destination)
+                }
+                null
+            }
             ACTION_MEDIA_CREATION -> {
                 openNewMediaCreation(backStack)
                 null
@@ -270,6 +293,12 @@ class RouteActivity : ComponentActivity() {
     private fun mediaCreationDestination(intent: Intent): Screen? {
         val sessionId = intent.getStringExtra(MediaCreationForegroundService.EXTRA_MEDIA_SESSION_ID) ?: return null
         return runCatching { Uuid.parse(sessionId) }.getOrNull()?.let { Screen.MediaCreation(it.toString()) }
+    }
+
+    private suspend fun resolveAssistantTarget(intent: Intent): AssistantConversationTarget {
+        val requested = intent.getStringExtra(EXTRA_CONVERSATION_ID)
+            ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+        return chatService.prepareAssistantConversation(requestedConversationId = requested)
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -360,7 +389,10 @@ class RouteActivity : ComponentActivity() {
                                     id = Uuid.parse(key.id),
                                     text = key.text,
                                     files = key.files.map { it.toUri() },
-                                    nodeId = key.nodeId?.let { Uuid.parse(it) }
+                                    nodeId = key.nodeId?.let { Uuid.parse(it) },
+                                    assistantMode = key.assistantMode,
+                                    autoSpeak = key.autoSpeak,
+                                    voicePrompt = key.voicePrompt,
                                 )
                             }
 
@@ -508,6 +540,10 @@ class RouteActivity : ComponentActivity() {
 
                             entry<Screen.SettingSpeech> {
                                 SettingSpeechPage()
+                            }
+
+                            entry<Screen.SettingAssistantMode> {
+                                SettingAssistantModePage()
                             }
 
                             entry<Screen.SettingMedia> {
@@ -661,7 +697,10 @@ sealed interface Screen : NavKey {
         val id: String,
         val text: String? = null,
         val files: List<String> = emptyList(),
-        val nodeId: String? = null
+        val nodeId: String? = null,
+        val assistantMode: Boolean = false,
+        val autoSpeak: Boolean = false,
+        val voicePrompt: String? = null,
     ) : Screen
 
     @Serializable
@@ -766,6 +805,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingSpeech : Screen
+
+    @Serializable
+    data object SettingAssistantMode : Screen
 
     @Serializable
     data object SettingMedia : Screen

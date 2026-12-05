@@ -13,6 +13,7 @@ import me.rerere.rikkahub.data.ai.prompts.DEFAULT_SUGGESTION_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TRANSLATION_PROMPT
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.AssistantConversationMode
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
@@ -76,6 +77,8 @@ data class Settings(
     val defaultTTSPlaybackSpeed: Float = 1.0f,
     val asrProviders: List<ASRProviderSetting> = emptyList(),
     val selectedASRProviderId: Uuid? = null,
+    // アシスタントモード: VoiceInteractionService など、システムのアシスタントとして動かすときの設定
+    val assistantSetting: AssistantSetting = AssistantSetting(),
     val modeInjections: List<PromptInjection.ModeInjection> = DEFAULT_MODE_INJECTIONS,
     val lorebooks: List<Lorebook> = emptyList(),
     val quickMessages: List<QuickMessage> = emptyList(),
@@ -164,6 +167,8 @@ data class DisplaySetting(
     val ttsOnlyReadQuoted: Boolean = false,
     val ttsOnlyReadOutsideBrackets: Boolean = false,
     val autoPlayTTSAfterGeneration: Boolean = false,
+    // 返答を画面に出したまま、fast モデルで Aniwaffle の感情タグ付き朗読台本を作って読み上げる
+    val ttsScriptRewriteEnabled: Boolean = false,
     val voiceModeListenWhileReplying: Boolean = true,
     val pasteLongTextAsFile: Boolean = false,
     val pasteLongTextThreshold: Int = 1000,
@@ -179,6 +184,53 @@ data class DisplaySetting(
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,
     val conversationSortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
+)
+
+/** 読み上げ速度のスライダー範囲（設定ページの Slider も同じ範囲を使う） */
+val ASSISTANT_PLAYBACK_SPEED_RANGE = 0.5f..2.0f
+
+/**
+ * アシスタントモードの設定。
+ *
+ * RikkaHub をシステムのアシスタント（VoiceInteractionService / ACTION_ASSIST）として使ったときに、
+ * どのアシスタント・モデル・音声エンジンを使い、どこまでバックグラウンドで常駐するかを決める。
+ * ID が null のものは「通常の（アプリ本体の）設定に従う」という意味で、その場合はアプリ側の選択がそのまま使われる。
+ */
+@Serializable
+data class AssistantSetting(
+    // システムアシスタントから呼ばれたときに新しい会話を開くか、直前の会話を続けるか
+    val conversationMode: AssistantConversationMode = AssistantConversationMode.NEW_CONVERSATION,
+    // アシスタント起動時、最初から会話画面を開くか、まずオーバーレイを出すか
+    val showAsOverlay: Boolean = true,
+    // アシスタントモード自体のスイッチ。オフならオーバーレイは案内だけ出す
+    val enabled: Boolean = true,
+    // 廃止済み: アシスタントモードは assistants 内の専用デジタルアシスタント（isDigitalAssistant = true）を使う。
+    // 旧バージョンの設定 JSON を読み込むためだけにフィールドを残している
+    val assistantId: Uuid? = null,
+    // アシスタントモードで使うチャットモデル（null = アシスタント／全体の既定）
+    val chatModelId: Uuid? = null,
+    // 読み上げに使う TTS プロバイダ（null = 「音声設定」で選んだもの）
+    val ttsProviderId: Uuid? = null,
+    // 音声入力に使う ASR プロバイダ（null = 「音声設定」で選んだもの）
+    val asrProviderId: Uuid? = null,
+    // アシスタント起動時にオーバーレイを挟まずそのままアプリを開く
+    val openAppWhenLaunched: Boolean = false,
+    // 返信を自動で読み上げる
+    val autoSpeak: Boolean = true,
+    // 生成完了を待たず、出力されながら順番に読み上げる
+    val speakWhileGenerating: Boolean = true,
+    // 読み上げ速度（ローカル再生の倍率、ASSISTANT_PLAYBACK_SPEED_RANGE に収める）
+    val playbackSpeed: Float = 1.0f,
+    // 引用部分だけを読み上げる
+    val onlyReadQuoted: Boolean = false,
+    // カッコで囲まれた部分を除外して読み上げる
+    val onlyReadOutsideBrackets: Boolean = false,
+    // アシスタントモードをバックグラウンドで常駐させる（フォアグラウンドサービス）
+    val keepAliveInBackground: Boolean = false,
+    // 画面がオフになっても常駐を続ける
+    val continueWhenScreenOff: Boolean = true,
+    // 端末の再起動後も常駐を自動的に始める
+    val autoStartOnBoot: Boolean = false,
 )
 
 @Serializable

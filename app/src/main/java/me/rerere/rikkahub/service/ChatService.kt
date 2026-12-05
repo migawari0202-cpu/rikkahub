@@ -51,7 +51,9 @@ import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.prompts.buildCompressPrompt
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.datastore.getAssistantModeAssistant
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
@@ -59,6 +61,9 @@ import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.AssistantConversationMode
+import me.rerere.rikkahub.data.model.AssistantConversationTarget
+import me.rerere.rikkahub.data.model.newAssistantConversation
 import me.rerere.rikkahub.data.model.bindConfig
 import me.rerere.rikkahub.data.model.cancelInterruptedTools
 import me.rerere.rikkahub.data.model.deleteMessage
@@ -454,6 +459,62 @@ class ChatService(
             if (session.inbox.state.value.messages.isEmpty()) session.inbox.resume()
             session.inbox.enqueue(content, answer)
             dispatchInbox(conversationId)
+        }
+    }
+
+    /** Enqueue immediately; the result belongs to this item even after edits or later turns. */
+    /**
+     * Resolves the conversation opened by the system assistant.
+     *
+     * The explicit conversation id wins (used when the overlay already resolved the target).
+     * Otherwise assistant mode either creates a fresh empty conversation or reuses the most
+     * recently updated conversation for the selected assistant. The resolved new conversation is
+     * seeded with the assistant-mode assistant/model so the first enqueue cannot fall back to the
+     * app's current assistant or global model.
+     */
+    suspend fun prepareAssistantConversation(
+        requestedConversationId: Uuid? = null,
+        forceNew: Boolean = false,
+    ): AssistantConversationTarget = withContext(Dispatchers.IO) {
+        val settings = settingsStore.awaitLoaded()
+        val mode = settings.assistantSetting.conversationMode
+        if (!forceNew && requestedConversationId != null) {
+            return@withContext AssistantConversationTarget(requestedConversationId, true)
+        }
+        if (!forceNew && mode == AssistantConversationMode.CONTINUE_LAST) {
+            val last = conversationRepo.getConversationsOfAssistant(
+                settings.getAssistantModeAssistant().id
+            ).first().firstOrNull()
+            if (last != null) return@withContext AssistantConversationTarget(last.id, true)
+        }
+        val id = Uuid.random()
+        val session = sessionManager.getOrCreate(id)
+        session.replace(
+            conversation = newAssistantConversation(id, settings),
+            existsInDatabase = false,
+        ) {
+            // Nothing to delete: this is a brand-new, not yet persisted conversation.
+        }
+        AssistantConversationTarget(id, false)
+    }
+
+    /**
+     * Makes the currently-open assistant conversation ready for a reply with the requested
+     * assistant/model. Used after a normal launch created the id but before first message.
+     */
+    suspend fun prepareAssistantConversationForExisting(
+        conversationId: Uuid,
+        forceNew: Boolean = false,
+    ) {
+        val settings = settingsStore.awaitLoaded()
+        val session = sessionManager.getOrCreate(conversationId)
+        if (session.isInitialized && session.existsInDatabase) return
+        if (!forceNew && session.isInitialized) return
+        session.replace(
+            conversation = newAssistantConversation(conversationId, settings),
+            existsInDatabase = false,
+        ) {
+            // Deliberately do not write; the next turn/flush persists the conversation.
         }
     }
 

@@ -214,7 +214,8 @@ class SettingsStoreTest {
 
         assertEquals(kept.id, store.settingsFlow.value.assistantId)
         val stored = reopened()
-        assertEquals(listOf(kept.id), stored.assistants.map { it.id })
+        // 通常のアシスタントに加えて、デジタルアシスタントが常に 1 つ補われている
+        assertEquals(listOf(kept.id, DEFAULT_DIGITAL_ASSISTANT.id), stored.assistants.map { it.id })
         assertEquals(kept.id, stored.assistantId)
     }
 
@@ -225,7 +226,10 @@ class SettingsStoreTest {
 
         store.update { it.copy(assistants = emptyList()) }
 
-        assertEquals(DEFAULT_ASSISTANTS.map { it.id }, store.settingsFlow.value.assistants.map { it.id })
+        assertEquals(
+            DEFAULT_ASSISTANTS.map { it.id } + DEFAULT_DIGITAL_ASSISTANT.id,
+            store.settingsFlow.value.assistants.map { it.id }
+        )
     }
 
     @Test

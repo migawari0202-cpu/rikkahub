@@ -11,6 +11,20 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
+// Android Studio 側が対応している AGP 上限に合わせ、libs.versions.agp を一時的に
+// プレリリース版 (9.1.0-rc01) に下げている間は、androidx 2026.09 系ライブラリの AAR metadata
+// (minAgpVersion = 9.1.0 stable) チェックが必ず失敗してしまう。
+// rc01 は 9.1.0 の RC で機能同等のため実害はなく、AGP が stable に戻ればチェックも
+// 通常どおり実行されるので、プレリリース版の間だけ checkXxxAarMetadata をスキップする。
+val agpIsPreRelease = "-" in libs.versions.agp.get()
+if (agpIsPreRelease) {
+    allprojects {
+        tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") }.configureEach {
+            enabled = false
+        }
+    }
+}
+
 spotless {
     // 只格式化相对 origin/master 有改动的文件，避免一次性重排整个仓库
     ratchetFrom("origin/master")

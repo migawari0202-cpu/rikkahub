@@ -318,6 +318,31 @@ sealed class TTSProviderSetting {
             copy(id = id, name = name)
     }
 
+    /**
+     * Aniwaffle 语音合成。走 [POST {baseUrl}/v1/tts] 整段合成接口:
+     * body 为 `{text, voice_id, output_format, model?}`, 返回原始 PCM 或 AAC 音频。
+     * 默认请求 48kHz / 16bit PCM, 由 AudioPlayer 补 WAV 头。
+     *
+     * 官方文档: https://aniwaffle.com/docs/api-tts
+     */
+    @Serializable
+    @SerialName("aniwaffle")
+    data class Aniwaffle(
+        override val id: Uuid = Uuid.random(),
+        override val name: String = "Aniwaffle TTS",
+        val apiKey: String = "",
+        val baseUrl: String = "https://aniwaffle.com",
+        // 音色 ID 来自 GET /v1/voices, 默认使用内置日语女声 Maki
+        val voiceId: String = "builtin_voice_051",
+        // 留空时使用服务端默认模型 (Waffle Mono), 也可填 waffle:0.1-beta 等模型 ID
+        val model: String = "",
+        // pcm_24000 | pcm_44100 | pcm_48000 | aac_44100_128
+        val outputFormat: String = "pcm_48000",
+    ) : TTSProviderSetting() {
+        override fun copyProvider(id: Uuid, name: String): TTSProviderSetting =
+            copy(id = id, name = name)
+    }
+
     companion object {
         val Types by lazy {
             listOf(
@@ -334,6 +359,7 @@ sealed class TTSProviderSetting {
                 FishAudio::class,
                 Volcengine::class,
                 DeepSeek::class,
+                Aniwaffle::class,
             )
         }
     }
